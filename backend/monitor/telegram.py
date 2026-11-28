@@ -172,6 +172,11 @@ def maintenance_text(config):
     return f"<b>FIN DEL MANTENIMIENTO</b>\nZona: {zone}\n\nEl sistema volvió a funcionar con normalidad."
 
 
+def startup_text(config):
+    return (f"<b>EL SISTEMA YA ESTÁ FUNCIONANDO</b>\nZona: {html.escape(config.zone_name)}\n\n"
+            "El monitor se encendió y vuelve a enviar alertas.")
+
+
 async def send_maintenance(config):
     """Envía al grupo el aviso de mantenimiento guardado. Lanza ``TelegramError``."""
     if not config.telegram_enabled:

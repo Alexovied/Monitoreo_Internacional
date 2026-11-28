@@ -1,0 +1,9 @@
+[Unit]
+Description=Pedido de apagado desde la web (%i)
+
+# PathChanged y no PathExists: un pedido viejo no apaga el equipo al arrancar.
+[Path]
+PathChanged=/home/avion/%i/backend/.apagar
+
+[Install]
+WantedBy=multi-user.target

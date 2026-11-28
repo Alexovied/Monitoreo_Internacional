@@ -17,7 +17,7 @@ from configuration.models import SystemConfig
 from . import adsbfi, behavior, broadcast, exclusions
 from .alerts import build_alert
 from .state import AircraftState
-from .telegram import TelegramNotifier
+from .telegram import TelegramNotifier, startup_text
 from .zone import Zone
 
 logger = logging.getLogger(__name__)
@@ -104,6 +104,7 @@ class Monitor:
     async def run(self):
         if self.recorder is not None:
             await self.recorder.startup()
+        await self.announce_start()
         async with adsbfi.make_client(settings.ADSBFI_USER_AGENT) as client:
             while True:
                 started = self.clock()
@@ -115,6 +116,14 @@ class Monitor:
                     logger.exception("Error inesperado en el ciclo del monitor.")
                     delay = UNEXPECTED_ERROR_DELAY_S
                 await self._sleep(max(0.0, delay - (self.clock() - started)))
+
+    async def announce_start(self):
+        """Avisa por Telegram que el sistema volvió (tras un mantenimiento o un apagado)."""
+        try:
+            config = await self.load_config()
+            self.notifier.enqueue({"label": "inicio del sistema", "text": startup_text(config)})
+        except Exception:  # noqa: BLE001 — sin este aviso el monitor igual tiene que arrancar
+            logger.exception("No se pudo preparar el aviso de inicio.")
 
     async def _sleep(self, seconds):
         try:

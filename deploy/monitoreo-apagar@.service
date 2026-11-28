@@ -1,0 +1,8 @@
+[Unit]
+Description=Apagar el equipo por pedido de la web (%i)
+
+# Solo actúa si el archivo dice exactamente "apagar". Se borra (no se escribe) como
+# root: el archivo lo controla el contenedor y podría ser un enlace.
+[Service]
+Type=oneshot
+ExecStart=/bin/sh -c 'grep -qx apagar /home/avion/%i/backend/.apagar && rm -f /home/avion/%i/backend/.apagar && systemctl poweroff'

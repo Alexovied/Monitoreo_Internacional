@@ -333,6 +333,16 @@ La pantalla **Sistema** muestra cómo está el equipo donde corre el monitor (la
 - manda **un solo** aviso por episodio, y uno más cuando la temperatura baja **5 °C** por debajo del límite;
 - entre dos avisos de calor pasa **al menos una hora**.
 
+**Aviso de inicio:** cada vez que arranca el backend (después de un apagado, un corte o una actualización) manda al grupo de Telegram «El sistema ya está funcionando», con el nombre de la zona. Necesita Telegram configurado en esa instancia.
+
+**Apagar el equipo:** el botón de la pantalla Sistema pide confirmación y apaga la Raspberry Pi, con **todos** los sistemas que corren en ella. El contenedor solo escribe `backend/.apagar`; lo lee un servicio de systemd del equipo. Se instala una vez por carpeta (las unidades suponen `/home/avion/<carpeta>`):
+
+```bash
+sudo cp deploy/monitoreo-apagar@.* /etc/systemd/system/
+sudo systemctl daemon-reload
+sudo systemctl enable --now monitoreo-apagar@monitoreo-brasil.path monitoreo-apagar@monitoreo-paisesbajos.path
+```
+
 ## Configuración inicial (.env)
 
 Docker Compose pasa el archivo `.env` al backend; **nunca se copia dentro de la imagen**. Contiene secretos (la clave de Django y el token del bot): no compartirlo ni subirlo a un repositorio (ya está en `.gitignore`).
@@ -509,6 +519,7 @@ Todas las rutas exigen sesión, salvo `csrf`, `login`, `guest` y `options`. Un v
 | `POST /api/config/openair/` | Archivo OpenAir (`multipart`, campo `file`): devuelve los campos de la zona **sin guardarlos**. | Admin |
 | `POST /api/config/telegram-test/` | Envía un mensaje de prueba al grupo. | Admin |
 | `GET /api/system/` | Temperatura, memoria, disco y tiempo encendido del equipo, y el ajuste del aviso de temperatura. | Admin |
+| `POST /api/system/shutdown/` | Pide apagar el equipo (**202**). | Admin |
 | `GET /api/system/version/` | Commit instalado y cuántos cambios hay en GitHub que no tiene (`updates.behind`). | Admin |
 | `GET /api/incidents/` | Registro: últimos 200 incidentes, sin el recorrido. `?kind=entry\|loiter\|emergency\|rapid_descent\|signal_lost\|sighting` filtra. | Con sesión |
 | `GET /api/incidents/{id}/` | Un incidente con la zona, los datos y el recorrido (`track`: `[hora, lat, lon, altitud ft, kt, rumbo]`). | Con sesión |

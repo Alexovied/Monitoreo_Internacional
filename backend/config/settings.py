@@ -156,6 +156,10 @@ ADSBFI_USER_AGENT = (
 # Versión instalada: carpeta .git del proyecto (en Docker se monta en solo
 # lectura) y repositorio de GitHub contra el que se compara. GITHUB_REPO vacío
 # = no consultar GitHub.
+# Pedido de apagado: un servicio systemd del equipo mira este archivo (ver deploy/).
+# El contenedor solo puede pedir el apagado, no ejecutar nada en el equipo.
+SHUTDOWN_REQUEST_FILE = BASE_DIR / ".apagar"
+
 REPO_GIT_DIR = os.environ.get("REPO_GIT_DIR", "").strip() or str(BASE_DIR.parent / ".git")
 GITHUB_REPO = os.environ.get("GITHUB_REPO", "Alexovied/Monitoreo_Internacional").strip().strip("/")
 

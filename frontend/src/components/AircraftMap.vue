@@ -5,7 +5,7 @@ import 'leaflet-rotate'
 import { onBeforeUnmount, onMounted, ref, watch } from 'vue'
 // Íconos como SVG en línea (se pueden rotar y llevar contorno).
 import dotSvg from 'bootstrap-icons/icons/circle-fill.svg?raw'
-import { SHAPES, shapeOf } from '../aircraftShapes'
+import { SHAPES, shapeOf, TOWER_SVG } from '../aircraftShapes'
 import { M_PER_NM } from '../format'
 import TOWERS from '../towers.json'
 
@@ -350,7 +350,7 @@ function applyViewLimits() {
 
 // Aeropuertos con torre de control (datos de OurAirports, frecuencias TWR).
 function towerLayer() {
-  const icon = L.divIcon({ className: 'tower-icon', html: '<i class="bi bi-broadcast-pin"></i>', iconSize: [22, 22], iconAnchor: [11, 11] })
+  const icon = L.divIcon({ className: 'tower-icon', html: TOWER_SVG, iconSize: [26, 26], iconAnchor: [13, 13] })
   return L.layerGroup(
     TOWERS.map((t) => {
       const freqs = t.twr.map((f) => `${f} MHz`).join(' · ')
@@ -485,11 +485,14 @@ defineExpose({ focus })
   align-items: center;
   justify-content: center;
   color: #fff;
-  background: #6f42c1;
+  background: #1f3a5f;
   border: 2px solid #fff;
-  border-radius: 50%;
-  font-size: 12px;
+  border-radius: 6px;
   box-shadow: 0 1px 3px rgb(0 0 0 / 0.4);
+}
+.tower-icon svg {
+  width: 16px;
+  height: 16px;
 }
 .aircraft-map {
   width: 100%;

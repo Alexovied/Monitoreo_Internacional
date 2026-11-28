@@ -2,7 +2,7 @@
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import AircraftMap from '../components/AircraftMap.vue'
-import { SHAPES, shapeOf } from '../aircraftShapes'
+import { SHAPES, shapeOf, TOWER_SVG } from '../aircraftShapes'
 import { kindOf } from '../incidents'
 import { live } from '../live'
 import {
@@ -296,7 +296,7 @@ function positionAge(ac) {
           </div>
         </div>
         <div class="d-flex align-items-center gap-2 mt-2 small">
-          <i class="bi bi-broadcast-pin legend-tower"></i>
+          <span class="legend-tower" v-html="TOWER_SVG"></span>
           <span><b>Torre de control</b> · pasá el mouse para ver su frecuencia</span>
         </div>
         <!-- Formas de los íconos según el tipo de aeronave (categoría ADS-B). -->
@@ -482,10 +482,14 @@ function positionAge(ac) {
 }
 .legend-tower {
   color: #fff;
-  background: #6f42c1;
-  border-radius: 50%;
-  padding: 1px 4px;
-  font-size: 11px;
+  background: #1f3a5f;
+  border-radius: 4px;
+  padding: 2px 3px;
+}
+.legend-tower :deep(svg) {
+  width: 14px;
+  height: 14px;
+  display: block;
 }
 /* En la computadora las referencias siempre están abiertas. */
 @media (min-width: 992px) {

@@ -5,6 +5,11 @@ import balloonSvg from 'bootstrap-icons/icons/balloon-fill.svg?raw'
 
 const svg = (body) => `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16" fill="currentColor">${body}</svg>`
 
+// Torre de control: cabina vidriada, fuste y base.
+export const TOWER_SVG = svg(
+  '<path d="M7.5 0h1v1.6h2.2l.5 1.2H4.8l.5-1.2h2.2zM3.2 3.4h9.6l-1.2 4H4.4zM5.6 8.2h4.8l.5 5.6H5.1zM3.4 14.4h9.2V16H3.4z"/>',
+)
+
 export const SHAPES = {
   jet: { label: 'Avión', svg: planeSvg },
   light: {

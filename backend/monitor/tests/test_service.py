@@ -53,6 +53,23 @@ class BackoffTests(SimpleTestCase):
         self.assertEqual(backoff_delay(60, 10), MAX_BACKOFF_S)
 
 
+class StartNoticeTests(SimpleTestCase):
+    async def test_start_notice_and_its_failure_does_not_stop_the_monitor(self):
+        async def load():
+            return SimpleNamespace(**{**vars(CONFIG), "zone_name": "A<B"})
+
+        async def broken():
+            raise RuntimeError("base")
+
+        notifier = FakeNotifier()
+        await Monitor(load_config=load, notifier=notifier, publisher=FakePublisher()).announce_start()
+        self.assertIn("YA ESTÁ FUNCIONANDO", notifier.queued[0]["text"])
+        self.assertIn("A&lt;B", notifier.queued[0]["text"])
+        with self.assertLogs("monitor.service", "ERROR"):
+            await Monitor(load_config=broken, notifier=notifier, publisher=FakePublisher()).announce_start()
+        self.assertEqual(len(notifier.queued), 1)
+
+
 class CycleTests(SimpleTestCase):
     def setUp(self):
         self.responses = []

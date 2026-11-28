@@ -1,6 +1,7 @@
 <script setup>
 import { computed, onMounted, onUnmounted, ref } from 'vue'
 import { api } from '../api'
+import { confirmDialog } from '../confirm'
 import { dec1, int } from '../format'
 
 const REFRESH_MS = 15000
@@ -120,6 +121,30 @@ const verDate = computed(() => {
   return d ? new Date(d).toLocaleDateString('es-AR', { day: 'numeric', month: 'long', year: 'numeric' }) : ''
 })
 
+// Apagar el equipo.
+const shutdownState = ref('') // '' | 'sending' | 'sent'
+const shutdownError = ref('')
+
+async function shutdown() {
+  const ok = await confirmDialog({
+    title: 'Apagar la Raspberry Pi',
+    message:
+      'Se apaga el equipo completo: dejan de funcionar todos los sistemas que corren en él, incluidos los de otros países. Para volver a encenderlo hay que desconectar y conectar la corriente.',
+    confirmText: 'Apagar',
+    danger: true,
+  })
+  if (!ok) return
+  shutdownError.value = ''
+  shutdownState.value = 'sending'
+  try {
+    await api('/system/shutdown/', { method: 'POST' })
+    shutdownState.value = 'sent'
+  } catch (err) {
+    shutdownState.value = ''
+    shutdownError.value = err.message
+  }
+}
+
 onMounted(() => {
   load()
   loadVersion()
@@ -202,6 +227,26 @@ onUnmounted(() => clearInterval(timer))
           <div v-if="ver?.sha" class="small text-body-secondary mt-3 pt-2 border-top">
             Versión instalada<template v-if="verDate"> del {{ verDate }}</template> · código {{ ver.sha.slice(0, 7) }}
           </div>
+        </div>
+      </section>
+
+      <!-- Apagar -->
+      <section class="card shadow-sm mb-3 border-danger-subtle" data-system="shutdown">
+        <div class="card-body d-flex flex-wrap align-items-center justify-content-between gap-3">
+          <div>
+            <h2 class="h6 mb-1 text-body-secondary"><i class="bi bi-power me-2"></i>Apagar el equipo</h2>
+            <div class="small text-body-secondary" role="status">
+              <template v-if="shutdownState === 'sent'">
+                Pedido enviado. El equipo se apaga en unos segundos. Si en un minuto sigue respondiendo, falta instalar el
+                servicio de apagado en el equipo.
+              </template>
+              <template v-else>Apaga la Raspberry Pi y todos los sistemas que corren en ella.</template>
+            </div>
+            <div v-if="shutdownError" class="small text-danger" role="alert">{{ shutdownError }}</div>
+          </div>
+          <button type="button" class="btn btn-outline-danger" :disabled="shutdownState !== ''" @click="shutdown">
+            <i class="bi bi-power me-1"></i>Apagar
+          </button>
         </div>
       </section>
 

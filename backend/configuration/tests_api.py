@@ -1,3 +1,5 @@
+import tempfile
+from pathlib import Path
 from unittest import mock
 
 from django.contrib.auth.models import Group, User
@@ -273,6 +275,22 @@ class SystemInfoApiTests(TestCase):
         config = SystemConfig.load()
         self.assertTrue(config.temp_alert_enabled)
         self.assertEqual(config.temp_alert_threshold_c, 70)
+
+    def test_shutdown_leaves_request_for_admin_only(self):
+        with tempfile.TemporaryDirectory() as folder:
+            request_file = Path(folder) / ".apagar"
+            with override_settings(SHUTDOWN_REQUEST_FILE=request_file):
+                client = APIClient()
+                self.assertIn(client.post("/api/system/shutdown/").status_code, (401, 403))
+                client.force_authenticate(self.user)
+                self.assertEqual(client.post("/api/system/shutdown/").status_code, 403)
+                self.assertFalse(request_file.exists())
+                client.force_authenticate(self.admin)
+                self.assertEqual(client.get("/api/system/shutdown/").status_code, 405)
+                self.assertEqual(client.post("/api/system/shutdown/").status_code, 202)
+                self.assertEqual(request_file.read_text(), "apagar\n")
+            with override_settings(SHUTDOWN_REQUEST_FILE=Path(folder) / "no-existe" / ".apagar"):
+                self.assertEqual(client.post("/api/system/shutdown/").status_code, 500)
 
     def test_version_endpoint(self):
         client = APIClient()

@@ -1,4 +1,7 @@
+import logging
+
 from asgiref.sync import async_to_sync
+from django.conf import settings
 from rest_framework import status
 from rest_framework.parsers import MultiPartParser
 from rest_framework.response import Response
@@ -18,6 +21,8 @@ from .serializers import (
     SystemConfigSerializer,
     TelegramChatsSerializer,
 )
+
+logger = logging.getLogger(__name__)
 
 
 class ConfigView(APIView):
@@ -140,6 +145,22 @@ class SystemInfoView(APIView):
             "telegram_enabled": config.telegram_enabled,
         }
         return Response(info)
+
+
+class ShutdownView(APIView):
+    """Pide al equipo que se apague (afecta a todo lo que corra en él)."""
+
+    permission_classes = [IsAdmin]
+
+    def post(self, request):
+        try:
+            settings.SHUTDOWN_REQUEST_FILE.write_text("apagar\n", encoding="utf-8")
+        except OSError:
+            logger.exception("No se pudo dejar el pedido de apagado.")
+            return Response({"detail": "No se pudo dejar el pedido de apagado."},
+                            status=status.HTTP_500_INTERNAL_SERVER_ERROR)
+        logger.warning("Apagado del equipo pedido por %s.", request.user.get_username())
+        return Response({"detail": "Pedido enviado."}, status=status.HTTP_202_ACCEPTED)
 
 
 class VersionView(APIView):
