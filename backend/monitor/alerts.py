@@ -78,6 +78,8 @@ def public_base_url(raw):
     http:// para direcciones locales (localhost o IP de la red), útiles al probar.
     """
     url = (raw or "").strip().rstrip("/")
+    if url and "://" not in url:  # p. ej. SITE_URL=equipo.ts.net:8443
+        url = "http://" + url
     if url.lower().startswith("http://") and not _is_local_host(urlsplit(url).hostname or ""):
         url = "https://" + url[len("http://"):]
     return url

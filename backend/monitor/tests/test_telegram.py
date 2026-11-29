@@ -71,6 +71,8 @@ class MessageTests(SimpleTestCase):
         self.assertEqual(public_base_url("https://aviones.example/"), "https://aviones.example")
         self.assertEqual(public_base_url("http://localhost:5173"), "http://localhost:5173")
         self.assertEqual(public_base_url("http://192.168.0.21:5173"), "http://192.168.0.21:5173")
+        self.assertEqual(public_base_url("aviones.example:8443/"), "https://aviones.example:8443")
+        self.assertEqual(public_base_url("localhost:5173"), "http://localhost:5173")
         self.assertEqual(public_base_url(""), "")
 
     @override_settings(SITE_URL="")
