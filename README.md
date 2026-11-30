@@ -128,6 +128,8 @@ Cómo funciona: con la posición del usuario (GPS) y la de cada aeronave se calc
 - **iPhone (Safari):** además pide permiso de **movimiento y orientación**; se acepta en el cartel que aparece al tocar «Activar cámara y sensores».
 - Sin GPS se calcula desde el centro de la zona. Sin brújula (computadora, permiso negado) queda un **modo simulado**: se arrastra con el dedo o el mouse para mirar alrededor. También se abre directo con `/cielo?simulado=1` (útil para mostrarlo en un proyector).
 - Con `?demo=1` las aeronaves simuladas también aparecen en el Modo cielo.
+- **Celular acostado:** la barra de arriba se achica, los avisos de estado solo aparecen si algo falla, y la ficha, los ajustes y los avisos van a un costado o en una sola línea, para que la cámara ocupe la pantalla.
+- **Pantalla completa:** en Android (y en la computadora) se entra sola al activar la cámara, y con el botón de las flechas. En el iPhone Safari no lo permite desde la página: se agrega el sistema a la pantalla de inicio (**Compartir → Agregar a inicio**) y, abierto desde ese ícono, no tiene la barra de Safari. Ese ícono abre una sesión aparte: hay que ingresar una vez con el usuario.
 
 > **Requiere HTTPS.** Los navegadores solo dan acceso a la cámara, al GPS y a la brújula en páginas `https://` (o `localhost`). Entrando por `http://<ip>:5173` la vista avisa y ofrece solo el modo simulado. En la Raspberry Pi se usa la dirección HTTPS de Tailscale (`https://<equipo>.<tailnet>.ts.net…`); por ejemplo, con `tailscale serve --bg --https=8443 http://localhost:5173` Tailscale publica el frontend con certificado válido, y el WebSocket pasa por la misma dirección (`wss://`). El servidor de Vite ya acepta los nombres `*.ts.net` (`allowedHosts` en `vite.config.js`).
 

@@ -32,7 +32,7 @@ function open(alert) {
 <template>
   <div
     class="toast-container position-fixed p-3 alert-toasts"
-    :class="{ 'beside-sidebar': $route.name === 'map' }"
+    :class="{ 'beside-sidebar': $route.name === 'map', 'over-sky': $route.meta.fullscreen }"
     aria-live="assertive"
   >
     <TransitionGroup name="toast-slide">
@@ -126,6 +126,37 @@ function open(alert) {
   .alert-toasts.beside-sidebar {
     right: 56px;
   }
+}
+/* Sobre el Modo cielo: avisos angostos y de una sola línea, para no tapar la
+   cámara (con el celular acostado taparían media pantalla). */
+.alert-toasts.over-sky {
+  top: calc(max(6px, env(safe-area-inset-top)) + 44px);
+  left: 50% !important;
+  right: auto;
+  transform: translateX(-50%);
+  width: min(340px, calc(100% - 16px));
+  padding: 0 !important;
+}
+.alert-toasts.over-sky .toast {
+  width: 100%;
+  margin-bottom: 4px;
+}
+/* Solo el más nuevo (los demás siguen en el registro y en el mapa). */
+.alert-toasts.over-sky .toast:not(:first-child) {
+  display: none;
+}
+.alert-toasts.over-sky .toast-header {
+  padding: 4px 8px;
+}
+.alert-toasts.over-sky .toast-body {
+  padding: 4px 8px;
+}
+.alert-toasts.over-sky .toast-body > :not(:first-child) {
+  display: none;
+}
+.alert-toasts.over-sky .toast-body > :first-child {
+  margin-bottom: 0 !important;
+  font-size: 0.875rem !important;
 }
 /* Pantallas chicas: los avisos ocupan el ancho disponible, debajo de la barra. */
 @media (max-width: 575.98px) {

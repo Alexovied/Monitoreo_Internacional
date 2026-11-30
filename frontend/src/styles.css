@@ -10,6 +10,9 @@ body,
   display: flex;
   flex-direction: column;
   height: 100%;
+  /* La página ocupa toda la pantalla (viewport-fit=cover): se deja libre el
+     notch con el celular acostado y la barra de inicio del iPhone. */
+  padding: 0 env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
 }
 
 .content {

@@ -90,6 +90,48 @@ let targetCam = null
 const cam = ref(null)
 const manual = reactive({ heading: 0, pitch: 12 }) // modo simulado
 const simulated = computed(() => started.value && sensorState.value === 'none')
+// Celular acostado: la pantalla es baja, así que la interfaz se achica y se
+// esconde lo que no hace falta (los avisos de estado que están bien, el cartel
+// de "estás lejos") para que la cámara ocupe casi todo.
+const compact = computed(() => size.w > size.h && size.h < 520)
+const topH = computed(() => (compact.value ? 46 : 64)) // alto de la barra superior
+const bottomH = computed(() => (compact.value ? 24 : 40)) // estado de cámara, GPS y brújula
+
+// Pantalla completa (sin la barra del navegador). Android y computadoras lo
+// permiten desde la página; en el iPhone no: ahí se logra abriendo el sistema
+// desde un ícono en la pantalla de inicio (ver manifest.webmanifest).
+const standalone = window.matchMedia?.('(display-mode: standalone)').matches || window.navigator.standalone === true
+const isIPhone = /iPhone|iPod/.test(navigator.userAgent)
+const canFullscreen = !standalone && !!(document.documentElement.requestFullscreen || document.documentElement.webkitRequestFullscreen)
+const fullscreen = ref(false)
+const fullscreenElement = () => document.fullscreenElement || document.webkitFullscreenElement || null
+function onFullscreenChange() {
+  fullscreen.value = !!fullscreenElement()
+  setTimeout(onResize, 50)
+}
+function enterFullscreen() {
+  if (!canFullscreen || fullscreenElement()) return
+  const el = document.documentElement
+  try {
+    const result = (el.requestFullscreen || el.webkitRequestFullscreen).call(el, { navigationUI: 'hide' })
+    result?.catch?.(() => {}) // sin permiso o no soportado: se sigue igual, con la barra
+  } catch {
+    /* idem */
+  }
+}
+function exitFullscreen() {
+  if (!fullscreenElement()) return
+  try {
+    const result = (document.exitFullscreen || document.webkitExitFullscreen).call(document)
+    result?.catch?.(() => {})
+  } catch {
+    /* ya no estaba en pantalla completa */
+  }
+}
+function toggleFullscreen() {
+  if (fullscreenElement()) exitFullscreen()
+  else enterFullscreen()
+}
 
 let stream = null
 let watchId = null
@@ -181,13 +223,14 @@ const layout = computed(() => {
   // no se tapen (la más cercana queda en su lugar exacto).
   const arrows = []
   for (const { t, p } of offscreen.slice(0, MAX_ARROWS)) {
-    const e = edgePoint(p.angle, w, h, 34, 96)
+    const marginY = topH.value + 32
+    const e = edgePoint(p.angle, w, h, 34, marginY)
     const vertical = e.x <= 35 || e.x >= w - 35 // borde izquierdo o derecho: se corre en y
     let pos = null
     for (let k = 0; k < 2 * MAX_ARROWS && !pos; k++) {
       const shift = Math.ceil(k / 2) * ARROW_GAP * (k % 2 ? 1 : -1)
       const x = vertical ? e.x : Math.min(Math.max(e.x + shift, 34), w - 34)
-      const y = vertical ? Math.min(Math.max(e.y + shift, 96), h - 96) : e.y
+      const y = vertical ? Math.min(Math.max(e.y + shift, marginY), h - marginY) : e.y
       const clash =
         arrows.some((a) => Math.abs(a.x - x) < ARROW_GAP - 2 && Math.abs(a.y - y) < ARROW_GAP + 10) ||
         onscreen.some((o) => Math.abs(o.x - x) < 30 + o.markerSize / 2 && o.y > y - 30 - o.markerSize / 2 && o.y < y + 56 + o.markerSize / 2)
@@ -203,8 +246,8 @@ const layout = computed(() => {
   const obstacles = [
     ...onscreen.map((t) => ({ hex: t.ac.hex, x: t.x - t.markerSize / 2, y: t.y - t.markerSize / 2, w: t.markerSize, h: t.markerSize })),
     ...arrows.map((a) => ({ x: a.x - 26, y: a.y - 26, w: 52, h: 76 })),
-    { x: 0, y: 0, w, h: 64 }, // barra superior
-    { x: 0, y: h - 40, w, h: 40 }, // estado de cámara, GPS y brújula
+    { x: 0, y: 0, w, h: topH.value }, // barra superior
+    { x: 0, y: h - bottomH.value, w, h: bottomH.value }, // estado de cámara, GPS y brújula
   ]
   const labels = []
   for (const t of onscreen) {
@@ -226,7 +269,7 @@ const layout = computed(() => {
     // Lo que tapa cada lugar posible (área superpuesta + salirse de la pantalla);
     // se elige el primero libre o, si no hay, el que menos tapa.
     const cost = ([x, y]) => {
-      let c = (Math.max(0, 64 - y) + Math.max(0, y + lh - (h - 40))) * LABEL_W * 4
+      let c = (Math.max(0, topH.value - y) + Math.max(0, y + lh - (h - bottomH.value))) * LABEL_W * 4
       for (const o of obstacles) {
         if (o.hex === t.ac.hex) continue
         const ox = Math.min(x + LABEL_W + 3, o.x + o.w + 3) - Math.max(x, o.x)
@@ -473,6 +516,9 @@ const lookText = computed(() => {
 
 async function start({ simulate = false } = {}) {
   started.value = true
+  // Dentro del toque (si no, el navegador no lo permite). Solo con sensores:
+  // el modo simulado se usa en la computadora o en un proyector.
+  if (!simulate) enterFullscreen()
   startGps()
   if (simulate || !secure) {
     useSimulated()
@@ -657,6 +703,7 @@ function openOnMap(hex) {
 }
 
 function close() {
+  exitFullscreen()
   router.push('/')
 }
 
@@ -670,6 +717,8 @@ onMounted(() => {
   onResize()
   window.addEventListener('resize', onResize)
   screen.orientation?.addEventListener?.('change', onResize)
+  document.addEventListener('fullscreenchange', onFullscreenChange)
+  document.addEventListener('webkitfullscreenchange', onFullscreenChange)
   init3d()
   // ?simulado=1 abre directo el modo simulado (para mostrar en una computadora).
   if (new URLSearchParams(location.search).has('simulado')) start({ simulate: true })
@@ -682,6 +731,9 @@ onBeforeUnmount(() => {
   clearTimeout(sensorTimer)
   window.removeEventListener('resize', onResize)
   screen.orientation?.removeEventListener?.('change', onResize)
+  document.removeEventListener('fullscreenchange', onFullscreenChange)
+  document.removeEventListener('webkitfullscreenchange', onFullscreenChange)
+  exitFullscreen()
   window.removeEventListener(ORIENTATION_EVENT, onOrientation)
   if (watchId !== null) navigator.geolocation.clearWatch(watchId)
   stopCamera()
@@ -692,7 +744,7 @@ onBeforeUnmount(() => {
   <div
     ref="rootRef"
     class="sky"
-    :class="{ 'sky-sim': simulated || cameraState !== 'on', dragging: simulated }"
+    :class="{ 'sky-sim': simulated || cameraState !== 'on', dragging: simulated, landscape: compact }"
     @pointerdown="onPointerDown"
     @pointermove="onPointerMove"
     @pointerup="onPointerUp"
@@ -778,11 +830,22 @@ onBeforeUnmount(() => {
         <i class="bi bi-x-lg"></i>
       </button>
       <div class="sky-pill flex-grow-1 text-center">
-        <div class="fw-semibold"><i class="bi bi-binoculars-fill me-1"></i>Modo cielo</div>
+        <div v-if="!compact || !started" class="fw-semibold"><i class="bi bi-binoculars-fill me-1"></i>Modo cielo</div>
         <div v-if="started" class="small tabular">
           <template v-if="look">{{ lookText }} · </template>{{ visibleCount }} en pantalla de {{ targets.length }}
         </div>
       </div>
+      <button
+        v-if="started && canFullscreen"
+        type="button"
+        class="btn btn-dark btn-sm sky-btn"
+        :aria-label="fullscreen ? 'Salir de pantalla completa' : 'Pantalla completa'"
+        :title="fullscreen ? 'Salir de pantalla completa' : 'Pantalla completa (sin la barra del navegador)'"
+        data-sky-fullscreen
+        @click="toggleFullscreen"
+      >
+        <i class="bi" :class="fullscreen ? 'bi-fullscreen-exit' : 'bi-arrows-fullscreen'"></i>
+      </button>
       <button
         v-if="started"
         type="button"
@@ -797,18 +860,18 @@ onBeforeUnmount(() => {
 
     <!-- Estado de cámara, GPS y brújula -->
     <div v-if="started" class="sky-status d-flex flex-wrap gap-1 justify-content-center">
-      <span class="badge" :class="cameraState === 'on' ? 'text-bg-success' : 'text-bg-secondary'">
+      <span class="badge" :class="cameraState === 'on' ? 'text-bg-success ok' : ['text-bg-secondary', { ok: simulated }]">
         <i class="bi me-1" :class="cameraState === 'on' ? 'bi-camera-video-fill' : 'bi-camera-video-off-fill'"></i>
         {{ { on: 'Cámara', starting: 'Abriendo cámara…', denied: 'Cámara sin permiso', unavailable: 'Sin cámara', off: 'Sin cámara' }[cameraState] }}
       </span>
-      <span class="badge" :class="gps.state === 'on' ? 'text-bg-success' : 'text-bg-secondary'">
+      <span class="badge" :class="gps.state === 'on' ? 'text-bg-success ok' : ['text-bg-secondary', { ok: simulated }]">
         <i class="bi bi-geo-alt-fill me-1"></i>
         <template v-if="gps.state === 'on' && virtual">Vista desde el centro de la zona</template>
         <template v-else-if="gps.state === 'on'">GPS ±{{ int(gps.accuracy) }} m</template>
         <template v-else-if="gps.state === 'waiting'">Buscando GPS… (centro de la zona)</template>
         <template v-else>Sin GPS · desde el centro de la zona</template>
       </span>
-      <span class="badge" :class="sensorState === 'on' ? 'text-bg-success' : 'text-bg-secondary'">
+      <span class="badge" :class="sensorState === 'on' ? 'text-bg-success ok' : ['text-bg-secondary', { ok: sensorState === 'none' }]">
         <i class="bi bi-compass-fill me-1"></i>
         {{ { on: 'Brújula', waiting: 'Esperando brújula…', none: 'Simulado: arrastrá para mirar', off: '' }[sensorState] }}
       </span>
@@ -817,7 +880,7 @@ onBeforeUnmount(() => {
     </div>
 
     <!-- Lejos de la zona: se mira desde el centro de la zona -->
-    <div v-if="started && farFromZone && !selected && report.step === 'off'" class="sky-panel sky-far small" data-sky-far>
+    <div v-if="started && farFromZone && !selected && report.step === 'off' && !compact" class="sky-panel sky-far small" data-sky-far>
       <template v-if="virtual">
         <i class="bi bi-geo-fill text-warning me-1"></i>
         Estás a <b>{{ km(zoneDistM) }}</b> de la zona: desde acá esos aviones no se ven (quedan detrás del horizonte).
@@ -836,7 +899,7 @@ onBeforeUnmount(() => {
       <span></span>
     </div>
     <button
-      v-if="started && canReport && cam && report.step === 'off' && !selected"
+      v-if="started && canReport && cam && report.step === 'off' && !selected && !showSettings"
       type="button"
       class="btn btn-info shadow rounded-pill sky-report-btn"
       title="¿Ves algo en el cielo que no aparece acá? Apuntale y reportalo"
@@ -924,6 +987,16 @@ onBeforeUnmount(() => {
         Solo en la vista desde el centro de la zona: sube los aviones para verlos arriba y no contra el horizonte. Con tu
         ubicación real siempre se usan los ángulos reales.
       </div>
+      <div v-if="farFromZone" class="form-check form-switch mt-2 mb-0">
+        <input id="sky-own" v-model="forceOwnPosition" class="form-check-input" type="checkbox" />
+        <label class="form-check-label small" for="sky-own">
+          Usar mi ubicación real (estás a {{ km(zoneDistM) }} de la zona; si no, se mira desde su centro)
+        </label>
+      </div>
+      <div v-if="isIPhone && !standalone" class="form-text text-light opacity-75 mt-2" data-sky-ios-tip>
+        <i class="bi bi-phone me-1"></i>Para usarlo sin la barra de Safari: tocá <b>Compartir</b> →
+        <b>Agregar a inicio</b> y abrí el sistema desde ese ícono.
+      </div>
       <button type="button" class="btn btn-outline-light btn-sm mt-2" @click="Object.assign(settings, { fov: DEFAULT_FOV, offset: 0, lift: DEFAULT_LIFT })">
         Restablecer
       </button>
@@ -974,7 +1047,12 @@ onBeforeUnmount(() => {
           altitud, distancia y si va a entrar a la zona.
         </p>
         <p class="small opacity-75">
-          Usa la cámara trasera, tu ubicación y la brújula del celular. No se graba ni se envía nada.
+          Usa la cámara trasera, tu ubicación y la brújula del celular. No se graba nada; solo se envía una foto si
+          reportás un avistamiento.
+        </p>
+        <p v-if="isIPhone && !standalone" class="small opacity-75" data-sky-ios-tip>
+          <i class="bi bi-phone me-1"></i>Para verlo en pantalla completa, sin la barra de Safari: <b>Compartir</b> →
+          <b>Agregar a inicio</b>, y abrilo desde ese ícono.
         </p>
         <div v-if="!secure" class="alert alert-warning small text-start py-2">
           <i class="bi bi-shield-lock-fill me-1"></i>
@@ -1125,6 +1203,50 @@ onBeforeUnmount(() => {
 }
 .sky-far {
   top: calc(max(10px, env(safe-area-inset-top)) + 52px);
+}
+
+/* ---- Celular acostado ------------------------------------------------------ */
+.sky.landscape .sky-top {
+  padding: max(6px, env(safe-area-inset-top)) max(8px, env(safe-area-inset-right)) 0 max(8px, env(safe-area-inset-left));
+}
+.sky.landscape .sky-btn {
+  width: 34px;
+  height: 34px;
+  padding: 0;
+}
+.sky.landscape .sky-pill {
+  max-width: 300px;
+  padding: 2px 10px;
+  font-size: 13px;
+}
+/* Solo quedan a la vista los avisos de estado que indican un problema. */
+.sky.landscape .sky-status {
+  bottom: max(4px, env(safe-area-inset-bottom));
+}
+.sky.landscape .sky-status .badge.ok {
+  display: none;
+}
+/* Los paneles van a la derecha, con su propio desplazamiento. */
+.sky.landscape .sky-panel {
+  left: auto;
+  right: max(8px, env(safe-area-inset-right));
+  transform: none;
+  width: min(380px, 48%);
+  max-height: calc(100% - 56px);
+  overflow-y: auto;
+}
+.sky.landscape .sky-settings {
+  top: calc(max(6px, env(safe-area-inset-top)) + 42px);
+}
+.sky.landscape .sky-card {
+  bottom: max(8px, env(safe-area-inset-bottom));
+}
+.sky.landscape .sky-report-btn {
+  right: max(10px, env(safe-area-inset-right));
+  bottom: max(10px, env(safe-area-inset-bottom));
+}
+.sky.landscape .sky-more {
+  bottom: max(6px, env(safe-area-inset-bottom));
 }
 .sky-leader line {
   stroke: rgba(255, 255, 255, 0.85);
