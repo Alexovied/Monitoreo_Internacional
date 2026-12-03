@@ -145,6 +145,29 @@ const COMPASS_SVG = `<svg viewBox="-26 -26 52 52" aria-hidden="true">
   <text x="-17">O</text>
 </svg>`
 
+// Mientras se gira o se hace zoom con gestos (dos dedos o arrastrando la rosa),
+// los círculos de la zona y del área se ocultan y vuelven al soltar.
+const GESTURE_CLASS = 'gesturing'
+let gestureTimer = null
+
+function setGesturing(m, on) {
+  clearTimeout(gestureTimer)
+  const el = m.getContainer()
+  if (on) el.classList.add(GESTURE_CLASS)
+  // Al soltar se espera a que termine la animación del zoom de Leaflet.
+  else gestureTimer = setTimeout(() => el.classList.remove(GESTURE_CLASS), 300)
+}
+
+function watchTouchGestures(m) {
+  const el = m.getContainer()
+  // En fase de captura: Leaflet frena la propagación de algunos eventos táctiles.
+  const opts = { capture: true, passive: true }
+  el.addEventListener('touchstart', (e) => e.touches.length >= 2 && setGesturing(m, true), opts)
+  const end = (e) => e.touches.length === 0 && el.classList.contains(GESTURE_CLASS) && setGesturing(m, false)
+  el.addEventListener('touchend', end, opts)
+  el.addEventListener('touchcancel', end, opts)
+}
+
 const CompassControl = L.Control.extend({
   options: { position: 'topleft' },
   onAdd(map) {
@@ -175,6 +198,7 @@ const CompassControl = L.Control.extend({
       if (!drag.moved && Math.hypot(e.clientX - drag.x, e.clientY - drag.y) < 6) return
       const delta = angleAt(e) - drag.start
       drag.moved = true
+      setGesturing(map, true)
       setGyro(map, false)
       map.setBearing(drag.bearing + delta)
     })
@@ -183,10 +207,14 @@ const CompassControl = L.Control.extend({
         setGyro(map, false)
         map.setBearing(0)
       }
+      if (drag?.moved) setGesturing(map, false)
       drag = null
     }
     div.addEventListener('pointerup', end)
-    div.addEventListener('pointercancel', () => (drag = null))
+    div.addEventListener('pointercancel', () => {
+      if (drag?.moved) setGesturing(map, false)
+      drag = null
+    })
     // Un clic en la brújula no debe deseleccionar la aeronave ni arrastrar el mapa.
     L.DomEvent.disableClickPropagation(div)
     return div
@@ -308,6 +336,7 @@ function syncArea() {
       fillColor: '#dc3545',
       fillOpacity: 0.12,
       interactive: false,
+      className: 'area-circle',
     }).addTo(map)
     queryCircle = L.circle(center, {
       radius: query_radius_nm * M_PER_NM,
@@ -318,6 +347,7 @@ function syncArea() {
       dashArray: '10 8',
       fill: false,
       interactive: false,
+      className: 'area-circle',
     }).addTo(map)
   } else {
     zoneCircle.setLatLng(center).setRadius(zone.radius_nm * M_PER_NM)
@@ -408,6 +438,7 @@ onMounted(() => {
   }))()
   zoomLabel.addTo(map)
   new CompassControl().addTo(map)
+  watchTouchGestures(map)
   if (hasGyro) {
     new GyroControl().addTo(map)
     startGyroIfWanted(map)
@@ -428,6 +459,7 @@ onMounted(() => {
 
 onBeforeUnmount(() => {
   if (map) setGyro(map, false)
+  clearTimeout(gestureTimer)
   clearTimeout(flashTimer)
   map?.remove()
   map = null
@@ -493,6 +525,9 @@ defineExpose({ focus })
 .tower-icon svg {
   width: 16px;
   height: 16px;
+}
+.aircraft-map.gesturing .area-circle {
+  display: none;
 }
 .aircraft-map {
   width: 100%;
